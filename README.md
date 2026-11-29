@@ -9,6 +9,8 @@ Built on WPF, WebView2 (the Edge engine) and ffmpeg.
 ## Features
 
 - **Automatic capture**: watches page network responses for `video/*`, `audio/*`, m3u8 (HLS), mpd (DASH) and common video extensions. Small files are filtered out by size, and range requests for the same file show up once. m3u8 entries show an estimated size, resolution and duration, and the variant playlists of a master playlist aren't listed separately.
+- **Resumable downloads**: pause and continue, and unfinished downloads come back paused after a restart; HLS skips segments it already has and direct files continue each part from where it stopped.
+- **Download by URL**: paste a video, m3u8 or mpd link and pick a folder; the built-in browser's login cookies for that site are sent along.
 - **Parallel downloads**: HLS segments download several at a time (AES-128 decryption included), and direct files from servers that support byte ranges download in several parts at once; the number of connections is set in Settings (8 by default). ffmpeg then only remuxes the local files.
 - **Automatic naming**: uses the source file name, taken from the server's `Content-Disposition` header or else the last URL path segment. When there is none, or it's a generic name like `index`, `master` or `playlist`, 8 random letters are used instead. Invalid characters are replaced, and name clashes get a ` (1)` suffix.
 - **Automatic remux**: everything goes through ffmpeg `-c copy`, which changes only the container, so there's no quality loss.
@@ -32,10 +34,12 @@ Download `VideoCatcher-Setup-x.y.z.exe` from [Releases](../../releases) and run 
 1. New tabs open blank with the cursor in the address bar. Open a video page and start playback. The address bar behaves like Edge's: input with a scheme opens as typed; host-like input (such as `example.com` or `localhost:3000`) tries `https://` first and falls back to `http://` if the connection fails; anything else is a Bing search.
 2. The sidebar on the right lists the current page's videos on top and your downloads below; drag the line between them to resize the two sections. Choose Download next to a video; progress appears in the downloads section.
 3. Collapse the sidebar with its arrow button; it shrinks to a single icon that shows how many videos were captured and expands it again. Drag its left edge to change its width. Both are remembered.
-4. Double-click a finished download to open it in the default player. Right-click it to show it in its folder or remove it from the list, or use "清空列表" in the section header to remove every finished, failed or cancelled entry at once (files stay on disk either way). Finished downloads are kept across restarts.
-5. Settings holds the save folder, proxy address, minimum file size and download threads (1–32 connections per download). The toolbar's proxy button turns the proxy on or off: it's filled with the accent color and reads "代理已开" while on.
-6. Click the star at the right end of the address bar (or press Ctrl+D) to add or remove the current page from favorites. The favorites bar appears on new tabs: click to open, middle-click to open in a new tab, right-click to delete. Favorites that don't fit move into the bar's overflow menu.
-7. Closing the window saves the open tabs and window placement; the next start restores them. Restored tabs show their saved titles and load when selected. Back/forward history and captured video lists aren't restored.
+4. A running download has pause and cancel buttons; cancel also deletes what was fetched. A paused, failed or cancelled one has a continue button: paused and failed downloads pick up where they stopped, a cancelled one starts over. Closing the app pauses running downloads, and they're listed as paused next time.
+5. The "+" in the downloads header adds a download by URL. Besides the link, choose the folder it goes to; the dialog remembers its last folder separately from the save folder in Settings.
+6. Double-click a finished download to open it in the default player. Right-click it to show it in its folder or remove it from the list (an unfinished download's fetched parts are deleted with it), or use "清空列表" in the section header to remove every finished, failed or cancelled entry at once. Downloaded files stay on disk either way, and finished downloads are kept across restarts.
+7. Settings holds the save folder, proxy address, minimum file size and download threads (1–32 connections per download). The toolbar's proxy button turns the proxy on or off: it's filled with the accent color and reads "代理已开" while on.
+8. Click the star at the right end of the address bar (or press Ctrl+D) to add or remove the current page from favorites. The favorites bar appears on new tabs: click to open, middle-click to open in a new tab, right-click to delete. Favorites that don't fit move into the bar's overflow menu.
+9. Closing the window saves the open tabs and window placement; the next start restores them. Restored tabs show their saved titles and load when selected. Back/forward history and captured video lists aren't restored.
 
 | Shortcut | Action |
 |---|---|
@@ -69,7 +73,8 @@ The toolbar's proxy button is highlighted while the proxy is on; when it's off o
 
 - DRM-protected (Widevine) content can't be captured.
 - Sites that serve audio and video separately (such as bilibili) list two `.m4s` entries; they can only be downloaded separately for now, not merged.
-- Live HLS streams, DASH (mpd) and encryption other than AES-128 are still downloaded by ffmpeg itself, one segment at a time.
+- Live HLS streams, DASH (mpd) and encryption other than AES-128 are still downloaded by ffmpeg itself, one segment at a time, and can't resume: continuing them starts over. So do servers that don't support byte ranges.
+- Many sites sign their video URLs or tie them to cookies; continuing long after pausing may fail once those expire, and the video has to be captured again.
 - Sites using proprietary delivery protocols, such as YouTube, rarely yield usable URLs.
 - Some sites don't allow Google sign-in from an embedded browser.
 - Limited subtitle support: the bundled minimal ffmpeg only understands WebVTT subtitles in HLS streams; when present, the download is saved as `.mkv` because mp4 can't hold them.
@@ -80,6 +85,7 @@ The toolbar's proxy button is highlighted while the proxy is on; when it's off o
 |---|---|
 | Settings and last session | `%AppData%\VideoCatcher\settings.json` |
 | Download history | `%AppData%\VideoCatcher\downloads.json` |
+| Unfinished downloads | `%AppData%\VideoCatcher\pending.json`; fetched parts in a hidden `.videocatcher-*` folder inside the download folder |
 | Favorites | `%AppData%\VideoCatcher\favorites.json` |
 | Browser data (cookies, logins) | `%LocalAppData%\VideoCatcher\WebView2` |
 
