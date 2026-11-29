@@ -29,6 +29,8 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // Before anything builds text from the strings.
+        Strings.Apply(Settings.Current.Language);
         InitializeComponent();
         TabStrip.ItemsSource = _tabs;
         Fetcher = new MediaFetcher(_relay);
@@ -76,7 +78,7 @@ public partial class MainWindow : Window
     // url == null leaves the page blank so it can be handed to NewWindowRequested.
     internal async Task<CoreWebView2> NewTab(string? url)
     {
-        var tab = AddTab(url, BrowserTab.BlankTitle);
+        var tab = AddTab(url, Strings.Get("NewTab"));
         TabStrip.SelectedItem = tab; // selecting starts loading
         var core = await tab.LoadAsync(_env);
         // Like Edge, a new blank tab is ready for typing.
@@ -102,7 +104,8 @@ public partial class MainWindow : Window
             _ = NewTab(HomePage);
             return;
         }
-        foreach (var tab in saved) AddTab(tab.Url, tab.Title);
+        // A saved blank tab's title is in whatever language was active when it was saved.
+        foreach (var tab in saved) AddTab(tab.Url, tab.Url == HomePage ? Strings.Get("NewTab") : tab.Title);
         TabStrip.SelectedIndex = Math.Clamp(Settings.Current.SelectedTab, 0, saved.Count - 1);
     }
 
@@ -212,7 +215,7 @@ public partial class MainWindow : Window
             view.Visibility = view == tab.View ? Visibility.Visible : Visibility.Collapsed;
         VideoList.ItemsSource = tab.Media;
         var count = tab.Media.Count;
-        VideoHeader.Text = count > 0 ? $"当前页视频 · {count}" : "当前页视频";
+        VideoHeader.Text = count > 0 ? Strings.Format("PageVideosCount", count) : Strings.Get("PageVideos");
         VideoEmpty.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
         RailBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RailBadgeText.Text = count > 99 ? "99+" : count.ToString();
@@ -227,11 +230,11 @@ public partial class MainWindow : Window
         var starred = Favorites.Find(tab.Url) is not null;
         StarButton.IsChecked = starred;
         StarButton.Content = starred ? "" : "";
-        StarButton.ToolTip = starred ? "从收藏中移除 (Ctrl+D)" : "收藏此页 (Ctrl+D)";
+        StarButton.ToolTip = Strings.Get(starred ? "StarRemoveTip" : "StarAddTip");
         AddressIcon.Text = source.StartsWith("https://") ? "" : "";
         BackButton.IsEnabled = core?.CanGoBack == true;
         ForwardButton.IsEnabled = core?.CanGoForward == true;
-        Title = tab.Title == BrowserTab.BlankTitle ? "VideoCatcher" : $"{tab.Title} - VideoCatcher";
+        Title = blank ? "VideoCatcher" : $"{tab.Title} - VideoCatcher";
     }
 
     void UpdateDownloads() =>
@@ -244,21 +247,23 @@ public partial class MainWindow : Window
         ProxyButton.IsChecked = on;
         if (settings.Proxy.Length == 0)
         {
-            ProxyLabel.Text = "设置代理";
-            ProxyButton.ToolTip = "未设置代理，点击设置";
+            ProxyLabel.Text = Strings.Get("ProxySetUp");
+            ProxyButton.ToolTip = Strings.Get("ProxySetUpTip");
             return;
         }
-        ProxyLabel.Text = on ? "代理已开" : "代理已关";
+        ProxyLabel.Text = Strings.Get(on ? "ProxyOn" : "ProxyOff");
         // Host and port only: the address may carry credentials.
         var proxy = new Uri(settings.Proxy);
-        var action = on ? "关闭" : "开启";
-        ProxyButton.ToolTip = $"{proxy.Scheme}://{proxy.Host}:{proxy.Port}，点击{action}";
+        ProxyButton.ToolTip =
+            Strings.Format(on ? "ProxyOnTip" : "ProxyOffTip", $"{proxy.Scheme}://{proxy.Host}:{proxy.Port}");
     }
 
+    // Text set from code doesn't follow a language switch on its own, so it's refreshed here.
     void OpenSettings()
     {
         new SettingsWindow(_relay, _downloader) { Owner = this }.ShowDialog();
         UpdateProxyButton();
+        if (Current is { } tab) ShowTab(tab);
     }
 
     void OpenDownload(DownloadTask task)
@@ -271,7 +276,7 @@ public partial class MainWindow : Window
     {
         if (task.Record is not { } record) return null;
         if (File.Exists(record.FilePath)) return record.FilePath;
-        task.Status = "文件已移除";
+        task.Status = Strings.Get("FileRemoved");
         return null;
     }
 
@@ -351,7 +356,7 @@ public partial class MainWindow : Window
         }
         // Switching drops every relayed connection, including the ones ffmpeg is downloading through.
         if (_downloader.HasActive &&
-            MessageBox.Show(this, "切换代理会中断正在进行的下载，继续？", "VideoCatcher",
+            MessageBox.Show(this, Strings.Get("ProxySwitchConfirm"), "VideoCatcher",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             UpdateProxyButton();
@@ -430,13 +435,13 @@ public partial class MainWindow : Window
         // The URL is checked with a network request; an unreachable address is reported, not thrown.
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            MessageBox.Show(this, $"无法访问这个网址：{ex.Message}", "新建下载",
+            MessageBox.Show(this, Strings.Format("UrlUnreachable", ex.Message), Strings.Get("NewDownload"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (item is null)
         {
-            MessageBox.Show(this, "这个网址不是视频、音频、m3u8 或 mpd", "新建下载",
+            MessageBox.Show(this, Strings.Get("UrlNotMedia"), Strings.Get("NewDownload"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -534,7 +539,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         if (_downloader.HasActive &&
-            MessageBox.Show(this, "还有下载未完成，退出会暂停下载，下次打开后可以继续。确定退出？",
+            MessageBox.Show(this, Strings.Get("ExitConfirm"),
                 "VideoCatcher", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             e.Cancel = true;

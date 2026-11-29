@@ -1,0 +1,90 @@
+<!-- UI strings. Keys must match Strings/en.xaml; a string must not start with "{", which XAML would read as a
+     markup extension. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Browser -->
+    <sys:String x:Key="NewTab">新标签</sys:String>
+    <sys:String x:Key="NewTabTip">新标签 (Ctrl+T)</sys:String>
+    <sys:String x:Key="CloseTabTip">关闭标签 (Ctrl+W)</sys:String>
+    <sys:String x:Key="BackTip">后退</sys:String>
+    <sys:String x:Key="ForwardTip">前进</sys:String>
+    <sys:String x:Key="ReloadTip">刷新 (F5)</sys:String>
+    <sys:String x:Key="Settings">设置</sys:String>
+    <sys:String x:Key="StarAddTip">收藏此页 (Ctrl+D)</sys:String>
+    <sys:String x:Key="StarRemoveTip">从收藏中移除 (Ctrl+D)</sys:String>
+    <sys:String x:Key="FavoritesHint">在网页上点击地址栏右侧的星形或按 Ctrl+D，即可把它加入收藏</sys:String>
+    <sys:String x:Key="Open">打开</sys:String>
+    <sys:String x:Key="OpenInNewTab">在新标签页打开</sys:String>
+    <sys:String x:Key="Delete">删除</sys:String>
+
+    <!-- Proxy button -->
+    <sys:String x:Key="ProxySetUp">设置代理</sys:String>
+    <sys:String x:Key="ProxySetUpTip">未设置代理，点击设置</sys:String>
+    <sys:String x:Key="ProxyOn">代理已开</sys:String>
+    <sys:String x:Key="ProxyOff">代理已关</sys:String>
+    <sys:String x:Key="ProxyOnTip">代理：{0}，点击关闭</sys:String>
+    <sys:String x:Key="ProxyOffTip">代理：{0}，点击开启</sys:String>
+    <sys:String x:Key="ProxySwitchConfirm">切换代理会中断正在进行的下载，继续？</sys:String>
+
+    <!-- Sidebar -->
+    <sys:String x:Key="CollapseSidebarTip">收起侧边栏</sys:String>
+    <sys:String x:Key="ExpandSidebarTip">展开侧边栏</sys:String>
+    <sys:String x:Key="PageVideos">当前页视频</sys:String>
+    <sys:String x:Key="PageVideosCount">当前页视频 · {0}</sys:String>
+    <sys:String x:Key="PageVideosEmpty">播放视频后会出现在这里</sys:String>
+    <sys:String x:Key="Download">下载</sys:String>
+    <sys:String x:Key="Downloads">下载</sys:String>
+    <sys:String x:Key="DownloadsEmpty">暂无下载</sys:String>
+    <sys:String x:Key="OpenDownloadFolderTip">打开下载文件夹</sys:String>
+    <sys:String x:Key="ClearList">清空列表</sys:String>
+    <sys:String x:Key="ClearListTip">移除已完成、失败和已取消的条目；进行中和已暂停的保留，已下载的文件不删除</sys:String>
+    <sys:String x:Key="ShowInFolder">在文件夹中显示</sys:String>
+    <sys:String x:Key="RemoveFromList">从列表移除</sys:String>
+    <sys:String x:Key="RemoveFromListTip">未完成的下载会一并删除已下载的部分</sys:String>
+    <sys:String x:Key="ResumeTip">继续</sys:String>
+    <sys:String x:Key="PauseTip">暂停</sys:String>
+    <sys:String x:Key="CancelDownloadTip">取消并删除已下载的部分</sys:String>
+    <sys:String x:Key="ExitConfirm">还有下载未完成，退出会暂停下载，下次打开后可以继续。确定退出？</sys:String>
+
+    <!-- Download status -->
+    <sys:String x:Key="Queued">排队中</sys:String>
+    <sys:String x:Key="Downloading">下载中</sys:String>
+    <sys:String x:Key="DownloadingBytes">下载中 {0} · {1}</sys:String>
+    <sys:String x:Key="DownloadingSegments">下载中 {0}/{1} 片 · {2}</sys:String>
+    <sys:String x:Key="Merging">合并中</sys:String>
+    <sys:String x:Key="Paused">已暂停</sys:String>
+    <sys:String x:Key="Cancelled">已取消</sys:String>
+    <sys:String x:Key="Failed">失败：{0}</sys:String>
+    <sys:String x:Key="Completed">完成 · {0} · {1}</sys:String>
+    <sys:String x:Key="FileRemoved">文件已移除</sys:String>
+
+    <!-- New download -->
+    <sys:String x:Key="NewDownload">新建下载</sys:String>
+    <sys:String x:Key="UrlHint">视频直链、m3u8 或 mpd；会带上内置浏览器里这个网站的登录状态</sys:String>
+    <sys:String x:Key="DownloadFolder">下载文件夹</sys:String>
+    <sys:String x:Key="StartDownload">开始下载</sys:String>
+    <sys:String x:Key="InvalidUrl">请输入 http:// 或 https:// 开头的网址</sys:String>
+    <sys:String x:Key="FolderMissing">下载文件夹不存在</sys:String>
+    <sys:String x:Key="UrlUnreachable">无法访问这个网址：{0}</sys:String>
+    <sys:String x:Key="UrlNotMedia">这个网址不是视频、音频、m3u8 或 mpd</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="SaveFolder">保存目录</sys:String>
+    <sys:String x:Key="NewDownloadFolder">新建下载默认文件夹</sys:String>
+    <sys:String x:Key="Proxy">代理</sys:String>
+    <sys:String x:Key="ProxyHint">http://host:port 或 socks5://user:pass@host:port，保存后立即生效；用工具栏的代理按钮开关</sys:String>
+    <sys:String x:Key="MinSize">最小文件 (MB)</sys:String>
+    <sys:String x:Key="Threads">下载线程数</sys:String>
+    <sys:String x:Key="ThreadsHint">1–32，每个下载同时使用的连接数，对之后开始的下载生效</sys:String>
+    <sys:String x:Key="Language">语言</sys:String>
+    <sys:String x:Key="LanguageSystem">跟随系统</sys:String>
+    <sys:String x:Key="Browse">浏览…</sys:String>
+    <sys:String x:Key="Save">保存</sys:String>
+    <sys:String x:Key="Cancel">取消</sys:String>
+    <sys:String x:Key="SaveFolderMissing">保存目录不存在</sys:String>
+    <sys:String x:Key="NewDownloadFolderMissing">新建下载默认文件夹不存在</sys:String>
+    <sys:String x:Key="InvalidProxy">代理格式应为 http://host:port 或 socks5://host:port</sys:String>
+    <sys:String x:Key="InvalidMinSize">最小文件大小应为非负整数</sys:String>
+    <sys:String x:Key="InvalidThreads">下载线程数应为 1 到 32 之间的整数</sys:String>
+</ResourceDictionary>

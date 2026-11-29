@@ -123,7 +123,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
     {
         var pending = task.Pending!;
         task.Cts = new CancellationTokenSource();
-        task.Status = "排队中";
+        task.Status = Strings.Get("Queued");
         SetState(task, DownloadState.Queued);
         Save();
         try
@@ -134,7 +134,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 SetState(task, DownloadState.Running);
                 var item = pending.Item;
                 var ext = OutputExt(item);
-                task.Status = "下载中";
+                task.Status = Strings.Get("Downloading");
                 var inputs = await FetchAsync(task);
                 if (item.Kind is MediaKind.Video or MediaKind.Audio && inputs is [var local]
                     && string.Equals(Path.GetExtension(local), ext, StringComparison.OrdinalIgnoreCase))
@@ -167,12 +167,12 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
         }
         catch (OperationCanceledException)
         {
-            task.Status = task.CancelRequested ? "已取消" : "已暂停";
+            task.Status = Strings.Get(task.CancelRequested ? "Cancelled" : "Paused");
             SetState(task, task.CancelRequested ? DownloadState.Cancelled : DownloadState.Paused);
         }
         catch (Exception e)
         {
-            task.Status = $"失败：{e.Message}";
+            task.Status = Strings.Format("Failed", e.Message);
             SetState(task, DownloadState.Failed);
         }
         finally
@@ -206,7 +206,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 else fetched += p.Bytes;
                 task.Progress = (saved + fetched) * 100.0 / length;
                 var received = $"{MediaItem.FormatSize(saved + fetched)} / {MediaItem.FormatSize(length)}";
-                task.Status = $"下载中 {received} · {Speed(fetched, watch)}";
+                task.Status = Strings.Format("DownloadingBytes", received, Speed(fetched, watch));
             });
             await Task.Run(() => fetcher.DownloadRangesAsync(item, length, path, progress, ct), ct);
             return [path];
@@ -226,7 +226,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
             fetched += p.Bytes;
             done += p.Segments;
             task.Progress = done * 100.0 / total;
-            task.Status = $"下载中 {done}/{total} 片 · {Speed(fetched, watch)}";
+            task.Status = Strings.Format("DownloadingSegments", done, total, Speed(fetched, watch));
         });
         var files = new List<string>();
         foreach (var (name, playlist) in playlists)
@@ -243,7 +243,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
     {
         var target = Reserve(task, ext);
         var part = Path.ChangeExtension(target, ".part" + ext);
-        var label = inputs is null ? "下载中" : "合并中";
+        var label = Strings.Get(inputs is null ? "Downloading" : "Merging");
         task.Progress = 0;
         task.Status = label;
         try
@@ -296,7 +296,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
             }
 
             File.Delete(part);
-            task.Status = $"失败：{lastError}";
+            task.Status = Strings.Format("Failed", lastError);
             return false;
         }
         finally
@@ -399,7 +399,7 @@ sealed class DownloadTask : INotifyPropertyChanged
         Pending = pending;
         _fileName = pending.Item.Name;
         _state = state;
-        _status = state == DownloadState.Paused ? "已暂停" : "排队中";
+        _status = Strings.Get(state == DownloadState.Paused ? "Paused" : "Queued");
     }
 
     public DownloadTask(DownloadRecord record)
@@ -407,7 +407,7 @@ sealed class DownloadTask : INotifyPropertyChanged
         _record = record;
         _state = DownloadState.Completed;
         _fileName = Path.GetFileName(record.FilePath);
-        _status = File.Exists(record.FilePath) ? CompletedStatus(record) : "文件已移除";
+        _status = File.Exists(record.FilePath) ? CompletedStatus(record) : Strings.Get("FileRemoved");
     }
 
     // Null for finished downloads restored from history; those never run again.
@@ -470,7 +470,7 @@ sealed class DownloadTask : INotifyPropertyChanged
     }
 
     static string CompletedStatus(DownloadRecord record) =>
-        $"完成 · {MediaItem.FormatSize(record.Size)} · {record.CompletedAt:MM-dd HH:mm}";
+        Strings.Format("Completed", MediaItem.FormatSize(record.Size), record.CompletedAt.ToString("MM-dd HH:mm"));
 
     void Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {

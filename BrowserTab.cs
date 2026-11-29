@@ -30,8 +30,6 @@ sealed class BrowserTab(MainWindow owner, string? url, string title) : INotifyPr
         CoreWebView2WebErrorStatus.CannotConnect,
     ];
 
-    public const string BlankTitle = "新标签";
-
     readonly HashSet<string> _seen = [];
 
     // Variant and rendition playlists of a captured master: the master's entry already downloads them.
@@ -71,7 +69,9 @@ sealed class BrowserTab(MainWindow owner, string? url, string title) : INotifyPr
         var core = View.CoreWebView2;
         core.DocumentTitleChanged += (_, _) =>
         {
-            Title = core.Source == "about:blank" || core.DocumentTitle.Length == 0 ? BlankTitle : core.DocumentTitle;
+            Title = core.Source == "about:blank" || core.DocumentTitle.Length == 0
+                ? Strings.Get("NewTab")
+                : core.DocumentTitle;
             owner.OnTabChanged(this);
         };
         core.FaviconChanged += async (_, _) => (FaviconPng, Favicon) = await LoadFaviconAsync(core);

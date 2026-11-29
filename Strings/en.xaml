@@ -1,0 +1,90 @@
+<!-- UI strings. Keys must match Strings/zh-CN.xaml; a string must not start with "{", which XAML would read as a
+     markup extension. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Browser -->
+    <sys:String x:Key="NewTab">New tab</sys:String>
+    <sys:String x:Key="NewTabTip">New tab (Ctrl+T)</sys:String>
+    <sys:String x:Key="CloseTabTip">Close tab (Ctrl+W)</sys:String>
+    <sys:String x:Key="BackTip">Back</sys:String>
+    <sys:String x:Key="ForwardTip">Forward</sys:String>
+    <sys:String x:Key="ReloadTip">Refresh (F5)</sys:String>
+    <sys:String x:Key="Settings">Settings</sys:String>
+    <sys:String x:Key="StarAddTip">Add to favorites (Ctrl+D)</sys:String>
+    <sys:String x:Key="StarRemoveTip">Remove from favorites (Ctrl+D)</sys:String>
+    <sys:String x:Key="FavoritesHint">To add a page to favorites, click the star at the right of the address bar or press Ctrl+D</sys:String>
+    <sys:String x:Key="Open">Open</sys:String>
+    <sys:String x:Key="OpenInNewTab">Open in new tab</sys:String>
+    <sys:String x:Key="Delete">Delete</sys:String>
+
+    <!-- Proxy button -->
+    <sys:String x:Key="ProxySetUp">Set up proxy</sys:String>
+    <sys:String x:Key="ProxySetUpTip">No proxy set. Click to set one up</sys:String>
+    <sys:String x:Key="ProxyOn">Proxy on</sys:String>
+    <sys:String x:Key="ProxyOff">Proxy off</sys:String>
+    <sys:String x:Key="ProxyOnTip">Proxy: {0}. Click to turn off</sys:String>
+    <sys:String x:Key="ProxyOffTip">Proxy: {0}. Click to turn on</sys:String>
+    <sys:String x:Key="ProxySwitchConfirm">Switching the proxy interrupts downloads in progress. Continue?</sys:String>
+
+    <!-- Sidebar -->
+    <sys:String x:Key="CollapseSidebarTip">Collapse sidebar</sys:String>
+    <sys:String x:Key="ExpandSidebarTip">Expand sidebar</sys:String>
+    <sys:String x:Key="PageVideos">Videos on this page</sys:String>
+    <sys:String x:Key="PageVideosCount">Videos on this page · {0}</sys:String>
+    <sys:String x:Key="PageVideosEmpty">Videos show up here once they play</sys:String>
+    <sys:String x:Key="Download">Download</sys:String>
+    <sys:String x:Key="Downloads">Downloads</sys:String>
+    <sys:String x:Key="DownloadsEmpty">No downloads yet</sys:String>
+    <sys:String x:Key="OpenDownloadFolderTip">Open download folder</sys:String>
+    <sys:String x:Key="ClearList">Clear list</sys:String>
+    <sys:String x:Key="ClearListTip">Removes finished, failed and cancelled entries. Running and paused downloads stay, and downloaded files aren't deleted</sys:String>
+    <sys:String x:Key="ShowInFolder">Show in folder</sys:String>
+    <sys:String x:Key="RemoveFromList">Remove from list</sys:String>
+    <sys:String x:Key="RemoveFromListTip">Also deletes what an unfinished download has fetched</sys:String>
+    <sys:String x:Key="ResumeTip">Resume</sys:String>
+    <sys:String x:Key="PauseTip">Pause</sys:String>
+    <sys:String x:Key="CancelDownloadTip">Cancel and delete what was fetched</sys:String>
+    <sys:String x:Key="ExitConfirm">Some downloads haven't finished. Exiting pauses them, and you can continue them next time. Exit anyway?</sys:String>
+
+    <!-- Download status -->
+    <sys:String x:Key="Queued">Queued</sys:String>
+    <sys:String x:Key="Downloading">Downloading</sys:String>
+    <sys:String x:Key="DownloadingBytes">Downloading {0} · {1}</sys:String>
+    <sys:String x:Key="DownloadingSegments">Downloading {0}/{1} segments · {2}</sys:String>
+    <sys:String x:Key="Merging">Merging</sys:String>
+    <sys:String x:Key="Paused">Paused</sys:String>
+    <sys:String x:Key="Cancelled">Cancelled</sys:String>
+    <sys:String x:Key="Failed">Failed: {0}</sys:String>
+    <sys:String x:Key="Completed">Done · {0} · {1}</sys:String>
+    <sys:String x:Key="FileRemoved">File removed</sys:String>
+
+    <!-- New download -->
+    <sys:String x:Key="NewDownload">New download</sys:String>
+    <sys:String x:Key="UrlHint">A direct video link, m3u8 or mpd. Your logins in the built-in browser are sent along</sys:String>
+    <sys:String x:Key="DownloadFolder">Folder</sys:String>
+    <sys:String x:Key="StartDownload">Download</sys:String>
+    <sys:String x:Key="InvalidUrl">Enter a URL that starts with http:// or https://</sys:String>
+    <sys:String x:Key="FolderMissing">That folder doesn't exist</sys:String>
+    <sys:String x:Key="UrlUnreachable">Couldn't reach this URL: {0}</sys:String>
+    <sys:String x:Key="UrlNotMedia">This URL isn't a video, audio, m3u8 or mpd</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="SaveFolder">Save folder</sys:String>
+    <sys:String x:Key="NewDownloadFolder">New download folder</sys:String>
+    <sys:String x:Key="Proxy">Proxy</sys:String>
+    <sys:String x:Key="ProxyHint">http://host:port or socks5://user:pass@host:port. Applies on save; turn it on or off with the toolbar's proxy button</sys:String>
+    <sys:String x:Key="MinSize">Min file size (MB)</sys:String>
+    <sys:String x:Key="Threads">Download threads</sys:String>
+    <sys:String x:Key="ThreadsHint">1–32 connections per download; applies to downloads started afterwards</sys:String>
+    <sys:String x:Key="Language">Language</sys:String>
+    <sys:String x:Key="LanguageSystem">Use system language</sys:String>
+    <sys:String x:Key="Browse">Browse…</sys:String>
+    <sys:String x:Key="Save">Save</sys:String>
+    <sys:String x:Key="Cancel">Cancel</sys:String>
+    <sys:String x:Key="SaveFolderMissing">The save folder doesn't exist</sys:String>
+    <sys:String x:Key="NewDownloadFolderMissing">The new download folder doesn't exist</sys:String>
+    <sys:String x:Key="InvalidProxy">The proxy should look like http://host:port or socks5://host:port</sys:String>
+    <sys:String x:Key="InvalidMinSize">The min file size should be a whole number, 0 or more</sys:String>
+    <sys:String x:Key="InvalidThreads">Download threads should be a whole number from 1 to 32</sys:String>
+</ResourceDictionary>

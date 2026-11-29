@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 
 namespace VideoCatcher;
@@ -16,41 +17,54 @@ public partial class SettingsWindow : Window
         _downloader = downloader;
         var settings = Settings.Current;
         SaveFolderBox.Text = settings.SaveFolder;
+        NewDownloadFolderBox.Text =
+            settings.NewDownloadFolder.Length > 0 ? settings.NewDownloadFolder : settings.SaveFolder;
         ProxyBox.Text = settings.Proxy;
         MinSizeBox.Text = settings.MinSizeMB.ToString();
         ThreadsBox.Text = settings.DownloadThreads.ToString();
+        LanguageBox.SelectedItem = LanguageBox.Items.Cast<ComboBoxItem>().First(i => (string)i.Tag == settings.Language);
     }
 
-    void Browse_Click(object sender, RoutedEventArgs e)
+    void BrowseSaveFolder_Click(object sender, RoutedEventArgs e) => Browse(SaveFolderBox);
+
+    void BrowseNewDownloadFolder_Click(object sender, RoutedEventArgs e) => Browse(NewDownloadFolderBox);
+
+    void Browse(TextBox box)
     {
-        var dialog = new OpenFolderDialog { InitialDirectory = SaveFolderBox.Text };
-        if (dialog.ShowDialog(this) == true) SaveFolderBox.Text = dialog.FolderName;
+        var dialog = new OpenFolderDialog { InitialDirectory = box.Text };
+        if (dialog.ShowDialog(this) == true) box.Text = dialog.FolderName;
     }
 
     void Save_Click(object sender, RoutedEventArgs e)
     {
         var folder = SaveFolderBox.Text.Trim();
+        var newDownloadFolder = NewDownloadFolderBox.Text.Trim();
         var proxy = ProxyBox.Text.Trim();
         if (!Directory.Exists(folder))
         {
-            Warn("保存目录不存在");
+            Warn("SaveFolderMissing");
+            return;
+        }
+        if (!Directory.Exists(newDownloadFolder))
+        {
+            Warn("NewDownloadFolderMissing");
             return;
         }
         if (proxy.Length > 0 &&
             !(Uri.TryCreate(proxy, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "socks5" && uri.Port > 0))
         {
-            Warn("代理格式应为 http://host:port 或 socks5://host:port");
+            Warn("InvalidProxy");
             return;
         }
         if (!int.TryParse(MinSizeBox.Text, out var minSize) || minSize < 0)
         {
-            Warn("最小文件大小应为非负整数");
+            Warn("InvalidMinSize");
             return;
         }
         // More connections than this mostly gets a client throttled or banned by the server.
         if (!int.TryParse(ThreadsBox.Text, out var threads) || threads is < 1 or > 32)
         {
-            Warn("下载线程数应为 1 到 32 之间的整数");
+            Warn("InvalidThreads");
             return;
         }
 
@@ -59,18 +73,22 @@ public partial class SettingsWindow : Window
         var upstreamChanged = proxy != settings.Proxy && settings.ProxyEnabled;
         // Switching drops every relayed connection, including the ones ffmpeg is downloading through.
         if (upstreamChanged && _downloader.HasActive &&
-            MessageBox.Show(this, "切换代理会中断正在进行的下载，继续？", Title,
+            MessageBox.Show(this, Strings.Get("ProxySwitchConfirm"), Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
         settings.SaveFolder = folder;
+        settings.NewDownloadFolder = newDownloadFolder;
         settings.Proxy = proxy;
         settings.MinSizeMB = minSize;
         settings.DownloadThreads = threads;
+        settings.Language = (string)((ComboBoxItem)LanguageBox.SelectedItem).Tag;
         settings.Save();
         if (upstreamChanged) _relay.SetUpstream(settings.UpstreamProxy);
+        Strings.Apply(settings.Language);
         DialogResult = true;
     }
 
-    void Warn(string message) => MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    void Warn(string key) =>
+        MessageBox.Show(this, Strings.Get(key), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
 }

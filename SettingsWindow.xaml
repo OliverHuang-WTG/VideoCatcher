@@ -1,7 +1,8 @@
 <Window x:Class="VideoCatcher.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="设置" Width="520" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
+        Title="{DynamicResource Settings}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -15,32 +16,47 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="保存目录" VerticalAlignment="Center" />
+        <TextBlock Text="{DynamicResource SaveFolder}" VerticalAlignment="Center" />
         <TextBox x:Name="SaveFolderBox" Grid.Column="1" Margin="8,4" />
-        <Button Grid.Column="2" Content="浏览…" Padding="8,2" Click="Browse_Click" />
+        <Button Grid.Column="2" Content="{DynamicResource Browse}" Padding="8,2" Click="BrowseSaveFolder_Click" />
 
-        <TextBlock Grid.Row="1" Text="代理" VerticalAlignment="Center" />
-        <TextBox x:Name="ProxyBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,4,0,4" />
-        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,0,0,4"
-                   Foreground="Gray" TextWrapping="Wrap"
-                   Text="http://host:port 或 socks5://user:pass@host:port，保存后立即生效；用工具栏的「代理」按钮开关" />
+        <TextBlock Grid.Row="1" Text="{DynamicResource NewDownloadFolder}" VerticalAlignment="Center" />
+        <TextBox x:Name="NewDownloadFolderBox" Grid.Row="1" Grid.Column="1" Margin="8,4" />
+        <Button Grid.Row="1" Grid.Column="2" Content="{DynamicResource Browse}" Padding="8,2"
+                Click="BrowseNewDownloadFolder_Click" />
 
-        <TextBlock Grid.Row="3" Text="最小文件 (MB)" VerticalAlignment="Center" />
-        <TextBox x:Name="MinSizeBox" Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="8,4" />
+        <TextBlock Grid.Row="2" Text="{DynamicResource Proxy}" VerticalAlignment="Center" />
+        <TextBox x:Name="ProxyBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,4,0,4" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,0,0,4"
+                   Foreground="Gray" TextWrapping="Wrap" Text="{DynamicResource ProxyHint}" />
 
-        <TextBlock Grid.Row="4" Text="下载线程数" VerticalAlignment="Center" />
-        <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="8,4">
+        <TextBlock Grid.Row="4" Text="{DynamicResource MinSize}" VerticalAlignment="Center" />
+        <TextBox x:Name="MinSizeBox" Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="8,4" />
+
+        <TextBlock Grid.Row="5" Text="{DynamicResource Threads}" VerticalAlignment="Center" />
+        <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="8,4">
             <TextBox x:Name="ThreadsBox" Width="80" />
-            <TextBlock Text="1–32，每个下载同时使用的连接数，对之后开始的下载生效" Foreground="Gray"
-                       VerticalAlignment="Center" Margin="8,0,0,0" />
+            <TextBlock Text="{DynamicResource ThreadsHint}" Foreground="Gray" VerticalAlignment="Center"
+                       Margin="8,0,0,0" />
         </StackPanel>
 
-        <StackPanel Grid.Row="5" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right"
+        <!-- Tag is the Settings.Language value; language names are shown in their own language. -->
+        <TextBlock Grid.Row="6" Text="{DynamicResource Language}" VerticalAlignment="Center" />
+        <ComboBox x:Name="LanguageBox" Grid.Row="6" Grid.Column="1" Width="200" HorizontalAlignment="Left"
+                  Margin="8,4">
+            <ComboBoxItem Tag="" Content="{DynamicResource LanguageSystem}" />
+            <ComboBoxItem Tag="zh-CN" Content="简体中文" />
+            <ComboBoxItem Tag="en" Content="English" />
+        </ComboBox>
+
+        <StackPanel Grid.Row="7" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right"
                     Margin="0,8,0,0">
-            <Button Content="保存" Width="80" IsDefault="True" Click="Save_Click" />
-            <Button Content="取消" Width="80" Margin="8,0,0,0" IsCancel="True" />
+            <Button Content="{DynamicResource Save}" Width="80" IsDefault="True" Click="Save_Click" />
+            <Button Content="{DynamicResource Cancel}" Width="80" Margin="8,0,0,0" IsCancel="True" />
         </StackPanel>
     </Grid>
 </Window>

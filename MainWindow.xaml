@@ -138,7 +138,7 @@
                             <DockPanel>
                                 <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
                                         Width="24" Height="24" FontSize="10" Content="&#xE8BB;" Visibility="Hidden"
-                                        ToolTip="关闭标签 (Ctrl+W)" Click="CloseTab_Click" />
+                                        ToolTip="{DynamicResource CloseTabTip}" Click="CloseTab_Click" />
                                 <Grid Width="16" Height="16" Margin="0,0,8,0">
                                     <TextBlock x:Name="Globe" Text="&#xE774;" FontFamily="{StaticResource IconFont}"
                                                FontSize="14" Visibility="Collapsed"
@@ -221,7 +221,7 @@
                     </ListBox.ItemsPanel>
                 </ListBox>
                 <Button Style="{StaticResource IconButton}" Content="&#xE710;" Margin="4,6,0,0"
-                        ToolTip="新标签 (Ctrl+T)" Click="NewTab_Click" />
+                        ToolTip="{DynamicResource NewTabTip}" Click="NewTab_Click" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" />
@@ -235,11 +235,11 @@
                 Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <DockPanel Margin="6,0">
-                <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="后退"
+                <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="{DynamicResource BackTip}"
                         Click="Back_Click" />
-                <Button x:Name="ForwardButton" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="前进"
+                <Button x:Name="ForwardButton" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="{DynamicResource ForwardTip}"
                         Click="Forward_Click" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="刷新 (F5)" Click="Reload_Click" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="{DynamicResource ReloadTip}" Click="Reload_Click" />
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ToggleButton x:Name="ProxyButton" Style="{StaticResource ProxyButton}" Click="Proxy_Click">
@@ -249,7 +249,7 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </ToggleButton>
-                    <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="设置" Click="Settings_Click" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="{DynamicResource Settings}" Click="Settings_Click" />
                 </StackPanel>
 
                 <Border Height="32" Margin="8,0" Padding="12,0,3,0" CornerRadius="16"
@@ -272,7 +272,7 @@
                 Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <Grid>
-                <TextBlock x:Name="FavoritesHint" Text="在网页上点击地址栏右侧的星形或按 Ctrl+D，即可把它加入收藏"
+                <TextBlock x:Name="FavoritesHint" Text="{DynamicResource FavoritesHint}"
                            Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="6,6" />
                 <!-- ToolBar moves favorites that don't fit into its overflow menu. -->
                 <ToolBar x:Name="FavoritesList" ToolBarTray.IsLocked="True" Background="Transparent"
@@ -283,10 +283,10 @@
                                     Click="Favorite_Click" PreviewMouseDown="Favorite_PreviewMouseDown">
                                 <Button.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="打开" Click="Favorite_Click" />
-                                        <MenuItem Header="在新标签页打开" Click="FavoriteNewTab_Click" />
+                                        <MenuItem Header="{DynamicResource Open}" Click="Favorite_Click" />
+                                        <MenuItem Header="{DynamicResource OpenInNewTab}" Click="FavoriteNewTab_Click" />
                                         <Separator />
-                                        <MenuItem Header="删除" Click="FavoriteDelete_Click" />
+                                        <MenuItem Header="{DynamicResource Delete}" Click="FavoriteDelete_Click" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                                 <StackPanel Orientation="Horizontal" Margin="8,0">
@@ -342,10 +342,10 @@
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE76C;"
-                                        FontSize="12" ToolTip="收起侧边栏" Click="ToggleSidebar_Click" />
-                                <TextBlock x:Name="VideoHeader" Text="当前页视频" Style="{StaticResource SectionTitle}" />
+                                        FontSize="12" ToolTip="{DynamicResource CollapseSidebarTip}" Click="ToggleSidebar_Click" />
+                                <TextBlock x:Name="VideoHeader" Text="{DynamicResource PageVideos}" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
-                            <TextBlock x:Name="VideoEmpty" DockPanel.Dock="Top" Text="播放视频后会出现在这里"
+                            <TextBlock x:Name="VideoEmpty" DockPanel.Dock="Top" Text="{DynamicResource PageVideosEmpty}"
                                        Style="{StaticResource SecondaryText}" Margin="8,4,8,8" />
                             <ListBox x:Name="VideoList" Background="Transparent" BorderThickness="0"
                                      HorizontalContentAlignment="Stretch"
@@ -353,7 +353,7 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,4" ToolTip="{Binding Url}">
-                                            <Button DockPanel.Dock="Right" Content="下载" Padding="12,4"
+                                            <Button DockPanel.Dock="Right" Content="{DynamicResource Download}" Padding="12,4"
                                                     VerticalAlignment="Center" Click="Download_Click" />
                                             <TextBlock DockPanel.Dock="Left" Text="&#xE714;" Style="{StaticResource ItemIcon}" />
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
@@ -375,16 +375,16 @@
                         <DockPanel Grid.Row="2">
                             <DockPanel DockPanel.Dock="Top">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE838;"
-                                        ToolTip="打开下载文件夹" Click="OpenFolder_Click" />
-                                <Button DockPanel.Dock="Right" Content="清空列表" FontSize="12" Padding="8,2"
+                                        ToolTip="{DynamicResource OpenDownloadFolderTip}" Click="OpenFolder_Click" />
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource ClearList}" FontSize="12" Padding="8,2"
                                         VerticalAlignment="Center"
-                                        ToolTip="移除已完成、失败和已取消的条目；进行中和已暂停的保留，已下载的文件不删除"
+                                        ToolTip="{DynamicResource ClearListTip}"
                                         Click="ClearDownloads_Click" />
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE710;"
-                                        ToolTip="新建下载" Click="NewDownload_Click" />
-                                <TextBlock Text="下载" Style="{StaticResource SectionTitle}" />
+                                        ToolTip="{DynamicResource NewDownload}" Click="NewDownload_Click" />
+                                <TextBlock Text="{DynamicResource Downloads}" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
-                            <TextBlock x:Name="DownloadEmpty" DockPanel.Dock="Top" Text="暂无下载"
+                            <TextBlock x:Name="DownloadEmpty" DockPanel.Dock="Top" Text="{DynamicResource DownloadsEmpty}"
                                        Style="{StaticResource SecondaryText}" Margin="8,4,8,8" />
                             <ListBox x:Name="DownloadList" Background="Transparent" BorderThickness="0"
                                      HorizontalContentAlignment="Stretch"
@@ -395,28 +395,28 @@
                                         <DockPanel Margin="0,4" Background="Transparent">
                                             <DockPanel.ContextMenu>
                                                 <ContextMenu>
-                                                    <MenuItem Header="打开" IsEnabled="{Binding IsCompleted}"
+                                                    <MenuItem Header="{DynamicResource Open}" IsEnabled="{Binding IsCompleted}"
                                                               Click="OpenDownload_Click" />
-                                                    <MenuItem Header="在文件夹中显示" IsEnabled="{Binding IsCompleted}"
+                                                    <MenuItem Header="{DynamicResource ShowInFolder}" IsEnabled="{Binding IsCompleted}"
                                                               Click="ShowInFolder_Click" />
                                                     <Separator />
-                                                    <MenuItem Header="从列表移除" IsEnabled="{Binding IsIdle}"
-                                                              ToolTip="未完成的下载会一并删除已下载的部分"
+                                                    <MenuItem Header="{DynamicResource RemoveFromList}" IsEnabled="{Binding IsIdle}"
+                                                              ToolTip="{DynamicResource RemoveFromListTip}"
                                                               Click="RemoveDownload_Click" />
                                                 </ContextMenu>
                                             </DockPanel.ContextMenu>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                                         VerticalAlignment="Center">
                                                 <Button Style="{StaticResource IconButton}" Width="28" Height="28"
-                                                        FontSize="12" Content="&#xE768;" ToolTip="继续"
+                                                        FontSize="12" Content="&#xE768;" ToolTip="{DynamicResource ResumeTip}"
                                                         Click="Resume_Click"
                                                         Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Style="{StaticResource IconButton}" Width="28" Height="28"
-                                                        FontSize="12" Content="&#xE769;" ToolTip="暂停"
+                                                        FontSize="12" Content="&#xE769;" ToolTip="{DynamicResource PauseTip}"
                                                         Click="Pause_Click"
                                                         Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Style="{StaticResource IconButton}" Width="28" Height="28"
-                                                        FontSize="12" Content="&#xE711;" ToolTip="取消并删除已下载的部分"
+                                                        FontSize="12" Content="&#xE711;" ToolTip="{DynamicResource CancelDownloadTip}"
                                                         Click="Cancel_Click"
                                                         Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
                                             </StackPanel>
@@ -437,7 +437,7 @@
 
                     <!-- The badge is the only hint of captured videos while the sidebar is collapsed. -->
                     <Button x:Name="SidebarRail" Style="{StaticResource IconButton}" VerticalAlignment="Top"
-                            Margin="2,8" ToolTip="展开侧边栏" Click="ToggleSidebar_Click">
+                            Margin="2,8" ToolTip="{DynamicResource ExpandSidebarTip}" Click="ToggleSidebar_Click">
                         <Grid Width="32" Height="28">
                             <TextBlock Text="&#xE714;" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border x:Name="RailBadge" Style="{StaticResource Badge}">

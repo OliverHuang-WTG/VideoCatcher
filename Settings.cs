@@ -20,8 +20,11 @@ sealed class Settings
 
     public string SaveFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
 
-    // Last folder picked in the new-download dialog, kept apart from SaveFolder; empty until first used.
+    // Where the new-download dialog starts; empty means SaveFolder until it's set in Settings.
     public string NewDownloadFolder { get; set; } = "";
+
+    // "zh-CN", "en", or empty to follow the Windows display language.
+    public string Language { get; set; } = "";
 
     // Empty = direct; otherwise http://[user:pass@]host:port or socks5://[user:pass@]host:port.
     public string Proxy { get; set; } = "";

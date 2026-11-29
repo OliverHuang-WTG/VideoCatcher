@@ -6,6 +6,7 @@ namespace VideoCatcher;
 
 public partial class NewDownloadWindow : Window
 {
+    // The folder starts at the default from Settings; picking another here applies to this download only.
     public NewDownloadWindow()
     {
         InitializeComponent();
@@ -28,22 +29,20 @@ public partial class NewDownloadWindow : Window
     {
         if (!Uri.TryCreate(UrlBox.Text.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
         {
-            Warn("请输入 http:// 或 https:// 开头的网址");
+            Warn("InvalidUrl");
             return;
         }
         var folder = FolderBox.Text.Trim();
         if (!Directory.Exists(folder))
         {
-            Warn("下载文件夹不存在");
+            Warn("FolderMissing");
             return;
         }
-
-        Settings.Current.NewDownloadFolder = folder;
-        Settings.Current.Save();
         Url = url;
         Folder = folder;
         DialogResult = true;
     }
 
-    void Warn(string message) => MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    void Warn(string key) =>
+        MessageBox.Show(this, Strings.Get(key), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
 }
