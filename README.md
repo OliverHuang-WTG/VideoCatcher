@@ -17,6 +17,7 @@ Built on WPF, WebView2 (the Edge engine) and ffmpeg.
 - **Proxy**: `http://` and `socks5://` (credentials optional). Browsing and downloads both use it; a toolbar switch turns it on or off instantly, no restart needed.
 - **Favorites**: star a page from the address bar (or Ctrl+D); the favorites bar shows on new tabs.
 - **Session restore**: tabs, the selected tab, and window size and position come back on the next start; restored tabs load only when you switch to them.
+- **Languages**: English and Simplified Chinese. The default follows the Windows display language (Chinese for Chinese Windows, English otherwise); switch in Settings, which applies at once.
 - Edge-style UI that follows the system light/dark theme: tabs in the title bar, https auto-completion in the address bar, multiple tabs, fullscreen playback, persistent logins.
 
 ## Install
@@ -35,9 +36,9 @@ Download `VideoCatcher-Setup-x.y.z.exe` from [Releases](../../releases) and run 
 2. The sidebar on the right lists the current page's videos on top and your downloads below; drag the line between them to resize the two sections. Choose Download next to a video; progress appears in the downloads section.
 3. Collapse the sidebar with its arrow button; it shrinks to a single icon that shows how many videos were captured and expands it again. Drag its left edge to change its width. Both are remembered.
 4. A running download has pause and cancel buttons; cancel also deletes what was fetched. A paused, failed or cancelled one has a continue button: paused and failed downloads pick up where they stopped, a cancelled one starts over. Closing the app pauses running downloads, and they're listed as paused next time.
-5. The "+" in the downloads header adds a download by URL. Besides the link, choose the folder it goes to; the dialog remembers its last folder separately from the save folder in Settings.
-6. Double-click a finished download to open it in the default player. Right-click it to show it in its folder or remove it from the list (an unfinished download's fetched parts are deleted with it), or use "清空列表" in the section header to remove every finished, failed or cancelled entry at once. Downloaded files stay on disk either way, and finished downloads are kept across restarts.
-7. Settings holds the save folder, proxy address, minimum file size and download threads (1–32 connections per download). The toolbar's proxy button turns the proxy on or off: it's filled with the accent color and reads "代理已开" while on.
+5. The "+" in the downloads header adds a download by URL. Besides the link, choose the folder it goes to: the dialog starts at the "New download folder" from Settings, and picking another applies to that download only.
+6. Double-click a finished download to open it in the default player. Right-click it to show it in its folder or remove it from the list (an unfinished download's fetched parts are deleted with it), or use "Clear list" in the section header to remove every finished, failed or cancelled entry at once. Downloaded files stay on disk either way, and finished downloads are kept across restarts.
+7. Settings holds the save folder (for downloads from the sidebar), the new download folder (where the "+" dialog starts), proxy address, minimum file size, download threads (1–32 connections per download) and language. The toolbar's proxy button turns the proxy on or off: it's filled with the accent color and reads "Proxy on" while on.
 8. Click the star at the right end of the address bar (or press Ctrl+D) to add or remove the current page from favorites. The favorites bar appears on new tabs: click to open, middle-click to open in a new tab, right-click to delete. Favorites that don't fit move into the bar's overflow menu.
 9. Closing the window saves the open tabs and window placement; the next start restores them. Restored tabs show their saved titles and load when selected. Back/forward history and captured video lists aren't restored.
 
