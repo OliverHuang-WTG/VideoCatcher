@@ -377,8 +377,11 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE838;"
                                         ToolTip="打开下载文件夹" Click="OpenFolder_Click" />
                                 <Button DockPanel.Dock="Right" Content="清空列表" FontSize="12" Padding="8,2"
-                                        VerticalAlignment="Center" ToolTip="移除已完成、失败和已取消的条目，不删除文件"
+                                        VerticalAlignment="Center"
+                                        ToolTip="移除已完成、失败和已取消的条目；进行中和已暂停的保留，已下载的文件不删除"
                                         Click="ClearDownloads_Click" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE710;"
+                                        ToolTip="新建下载" Click="NewDownload_Click" />
                                 <TextBlock Text="下载" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
                             <TextBlock x:Name="DownloadEmpty" DockPanel.Dock="Top" Text="暂无下载"
@@ -398,13 +401,25 @@
                                                               Click="ShowInFolder_Click" />
                                                     <Separator />
                                                     <MenuItem Header="从列表移除" IsEnabled="{Binding IsIdle}"
+                                                              ToolTip="未完成的下载会一并删除已下载的部分"
                                                               Click="RemoveDownload_Click" />
                                                 </ContextMenu>
                                             </DockPanel.ContextMenu>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                                                    Width="28" Height="28" FontSize="12" Content="&#xE711;" ToolTip="取消"
-                                                    VerticalAlignment="Center" Click="Cancel_Click"
-                                                    Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <Button Style="{StaticResource IconButton}" Width="28" Height="28"
+                                                        FontSize="12" Content="&#xE768;" ToolTip="继续"
+                                                        Click="Resume_Click"
+                                                        Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}" />
+                                                <Button Style="{StaticResource IconButton}" Width="28" Height="28"
+                                                        FontSize="12" Content="&#xE769;" ToolTip="暂停"
+                                                        Click="Pause_Click"
+                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
+                                                <Button Style="{StaticResource IconButton}" Width="28" Height="28"
+                                                        FontSize="12" Content="&#xE711;" ToolTip="取消并删除已下载的部分"
+                                                        Click="Cancel_Click"
+                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
                                             <TextBlock DockPanel.Dock="Left" Text="&#xE8A5;" Style="{StaticResource ItemIcon}" />
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />

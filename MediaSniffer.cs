@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Serialization;
 
 namespace VideoCatcher;
 
@@ -24,6 +25,7 @@ sealed record MediaItem
     public required string UserAgent { get; init; }
     public required string Cookie { get; init; }
 
+    [JsonIgnore]
     public string Detail
     {
         get

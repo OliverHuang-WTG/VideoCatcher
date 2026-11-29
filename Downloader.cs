@@ -23,70 +23,119 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
 
     static readonly Regex DurationRegex = new(@"Duration: (\d+:\d+:\d+\.\d+)");
 
+    static readonly string DataFolder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VideoCatcher");
+
     // Finished downloads, newest first, so they're still listed after a restart.
-    static readonly string HistoryPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VideoCatcher", "downloads.json");
+    static readonly string HistoryPath = Path.Combine(DataFolder, "downloads.json");
+
+    // Unfinished downloads, so they can continue after a restart.
+    static readonly string PendingPath = Path.Combine(DataFolder, "pending.json");
 
     readonly SemaphoreSlim _slots = new(MaxConcurrent);
 
     // Target paths of running downloads; the files don't exist on disk until they finish.
     readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
 
-    public ObservableCollection<DownloadTask> Tasks { get; } = File.Exists(HistoryPath)
-        ? new(JsonSerializer.Deserialize<List<DownloadRecord>>(File.ReadAllText(HistoryPath))!
-            .Select(record => new DownloadTask(record)))
-        : [];
+    // Unfinished downloads come back paused, above the finished ones.
+    public ObservableCollection<DownloadTask> Tasks { get; } =
+    [
+        .. Read<PendingDownload>(PendingPath).Select(pending => new DownloadTask(pending, DownloadState.Paused)),
+        .. Read<DownloadRecord>(HistoryPath).Select(record => new DownloadTask(record)),
+    ];
 
     public bool HasActive => Tasks.Any(t => t.IsActive);
 
     public event Action? ActiveChanged;
 
-    public void Start(MediaItem item)
+    // The work folder sits in the target folder so the final move stays on one drive.
+    public void Start(MediaItem item, string folder)
     {
-        var task = new DownloadTask(item);
+        var task = new DownloadTask(
+            new PendingDownload(item, folder, Path.Combine(folder, $".videocatcher-{Guid.NewGuid():N}")),
+            DownloadState.Queued);
         Tasks.Insert(0, task);
         _ = RunAsync(task);
     }
 
-    public void CancelAll()
+    // Stops the download but keeps what it fetched, so Resume continues from there.
+    public void Pause(DownloadTask task)
     {
-        foreach (var task in Tasks) task.Cts.Cancel();
+        if (task.IsActive) task.Cts.Cancel();
     }
 
-    // Only removes the list entry; the downloaded file stays on disk.
+    // Stops the download and deletes what it fetched.
+    public void Cancel(DownloadTask task)
+    {
+        task.CancelRequested = true;
+        task.Cts.Cancel();
+    }
+
+    public void Resume(DownloadTask task)
+    {
+        if (!task.CanResume) return;
+        task.CancelRequested = false;
+        _ = RunAsync(task);
+    }
+
+    // On closing: the downloads come back paused next time.
+    public void PauseAll()
+    {
+        foreach (var task in Tasks.Where(t => t.IsActive)) task.Cts.Cancel();
+    }
+
+    // Removes the list entry, and an unfinished download's fetched parts; a finished file stays on disk.
     public void Remove(DownloadTask task)
     {
+        if (task.IsActive) return;
         Tasks.Remove(task);
-        if (task.Record is not null) SaveHistory();
+        DeleteWorkFolder(task);
+        Save();
     }
 
-    // Removes finished, failed and cancelled entries; running downloads stay, and files stay on disk.
+    // Removes finished, failed and cancelled entries; running and paused downloads stay, and files stay on disk.
     public void ClearFinished()
     {
-        foreach (var task in Tasks.Where(t => !t.IsActive).ToList()) Tasks.Remove(task);
-        SaveHistory();
+        foreach (var task in Tasks.Where(t => t.State is DownloadState.Completed or DownloadState.Failed
+                     or DownloadState.Cancelled).ToList())
+        {
+            Tasks.Remove(task);
+            DeleteWorkFolder(task);
+        }
+        Save();
     }
 
-    void SaveHistory()
+    static List<T> Read<T>(string path) =>
+        File.Exists(path) ? JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path))! : [];
+
+    void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(HistoryPath)!);
+        Directory.CreateDirectory(DataFolder);
         File.WriteAllText(HistoryPath, JsonSerializer.Serialize(Tasks.Select(t => t.Record).OfType<DownloadRecord>()));
+        // Running downloads are included: if the app exits mid-download they come back paused.
+        File.WriteAllText(PendingPath, JsonSerializer.Serialize(Tasks
+            .Where(t => t.State is not (DownloadState.Completed or DownloadState.Cancelled))
+            .Select(t => t.Pending)
+            .OfType<PendingDownload>()));
     }
 
     async Task RunAsync(DownloadTask task)
     {
-        SetActive(task, true);
-        // Next to the target so the final move stays on one drive; removed whatever happens.
-        var workDir = Path.Combine(Settings.Current.SaveFolder, $".videocatcher-{Guid.NewGuid():N}");
+        var pending = task.Pending!;
+        task.Cts = new CancellationTokenSource();
+        task.Status = "排队中";
+        SetState(task, DownloadState.Queued);
+        Save();
         try
         {
             await _slots.WaitAsync(task.Cts.Token);
             try
             {
-                var item = task.Item!;
+                SetState(task, DownloadState.Running);
+                var item = pending.Item;
                 var ext = OutputExt(item);
                 task.Status = "下载中";
-                var inputs = await FetchAsync(task, workDir);
+                var inputs = await FetchAsync(task);
                 if (item.Kind is MediaKind.Video or MediaKind.Audio && inputs is [var local]
                     && string.Equals(Path.GetExtension(local), ext, StringComparison.OrdinalIgnoreCase))
                 {
@@ -107,6 +156,9 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 // mkv accepts nearly everything and PotPlayer plays it.
                 if (!await RemuxAsync(task, inputs, ext) && ext != ".mkv" && !task.Cts.IsCancellationRequested)
                     await RemuxAsync(task, inputs, ".mkv");
+                // A remux killed by pause or cancel reports failure; the cancellation handler below sorts it out.
+                task.Cts.Token.ThrowIfCancellationRequested();
+                if (task.State != DownloadState.Completed) SetState(task, DownloadState.Failed);
             }
             finally
             {
@@ -115,39 +167,46 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
         }
         catch (OperationCanceledException)
         {
-            task.Status = "已取消";
+            task.Status = task.CancelRequested ? "已取消" : "已暂停";
+            SetState(task, task.CancelRequested ? DownloadState.Cancelled : DownloadState.Paused);
         }
         catch (Exception e)
         {
             task.Status = $"失败：{e.Message}";
+            SetState(task, DownloadState.Failed);
         }
         finally
         {
-            if (Directory.Exists(workDir)) Directory.Delete(workDir, recursive: true);
-            SetActive(task, false);
+            // Paused and failed downloads keep their parts so they can continue; finished and cancelled ones don't.
+            if (task.State is DownloadState.Completed or DownloadState.Cancelled) DeleteWorkFolder(task);
+            Save();
         }
     }
 
     // Local copies fetched over parallel connections, or null when ffmpeg has to read the URL itself:
-    // live HLS, DASH, encryption other than AES-128, and servers without byte ranges.
+    // live HLS, DASH, encryption other than AES-128, and servers without byte ranges. Only the local copies can
+    // resume; ffmpeg starts over.
     // The fetches run on the thread pool; Progress<T> still reports back on the UI thread.
-    async Task<string[]?> FetchAsync(DownloadTask task, string workDir)
+    async Task<string[]?> FetchAsync(DownloadTask task)
     {
-        var item = task.Item!;
+        var item = task.Pending!.Item;
+        var workDir = task.Pending.WorkDir;
         var ct = task.Cts.Token;
         var watch = Stopwatch.StartNew();
-        long bytes = 0;
+        long saved = 0; // already on disk from an earlier run: counts toward progress, not speed
+        long fetched = 0;
 
         if (item.Kind is MediaKind.Video or MediaKind.Audio)
         {
             if (await fetcher.RangedLengthAsync(item, ct) is not { } length) return null;
-            var path = Path.Combine(CreateWorkDir(workDir), "source" + Path.GetExtension(item.Url.AbsolutePath));
-            var progress = new Progress<(long Bytes, int Segments)>(p =>
+            var path = Path.Combine(CreateWorkFolder(workDir), "source" + Path.GetExtension(item.Url.AbsolutePath));
+            var progress = new Progress<(long Bytes, int Segments, bool Existing)>(p =>
             {
-                bytes += p.Bytes;
-                task.Progress = bytes * 100.0 / length;
-                var received = $"{MediaItem.FormatSize(bytes)} / {MediaItem.FormatSize(length)}";
-                task.Status = $"下载中 {received} · {Speed(bytes, watch)}";
+                if (p.Existing) saved += p.Bytes;
+                else fetched += p.Bytes;
+                task.Progress = (saved + fetched) * 100.0 / length;
+                var received = $"{MediaItem.FormatSize(saved + fetched)} / {MediaItem.FormatSize(length)}";
+                task.Status = $"下载中 {received} · {Speed(fetched, watch)}";
             });
             await Task.Run(() => fetcher.DownloadRangesAsync(item, length, path, progress, ct), ct);
             return [path];
@@ -162,17 +221,17 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
 
         var total = playlists.Sum(p => p.Playlist.Segments.Count);
         var done = 0;
-        var segmentProgress = new Progress<(long Bytes, int Segments)>(p =>
+        var segmentProgress = new Progress<(long Bytes, int Segments, bool Existing)>(p =>
         {
-            bytes += p.Bytes;
+            fetched += p.Bytes;
             done += p.Segments;
             task.Progress = done * 100.0 / total;
-            task.Status = $"下载中 {done}/{total} 片 · {Speed(bytes, watch)}";
+            task.Status = $"下载中 {done}/{total} 片 · {Speed(fetched, watch)}";
         });
         var files = new List<string>();
         foreach (var (name, playlist) in playlists)
         {
-            var path = Path.Combine(CreateWorkDir(workDir), name + SegmentExt(playlist));
+            var path = Path.Combine(CreateWorkFolder(workDir), name + SegmentExt(playlist));
             await Task.Run(() => fetcher.DownloadPlaylistAsync(item, playlist, path, segmentProgress, ct), ct);
             files.Add(path);
         }
@@ -197,7 +256,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 RedirectStandardError = true,
                 StandardErrorEncoding = Encoding.UTF8,
             };
-            foreach (var arg in Arguments(task.Item!, inputs, part)) psi.ArgumentList.Add(arg);
+            foreach (var arg in Arguments(task.Pending!.Item, inputs, part)) psi.ArgumentList.Add(arg);
 
             using var process = Process.Start(psi)!;
             using var cancel = task.Cts.Token.Register(() =>
@@ -237,7 +296,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
             }
 
             File.Delete(part);
-            task.Status = task.Cts.IsCancellationRequested ? "已取消" : $"失败：{lastError}";
+            task.Status = $"失败：{lastError}";
             return false;
         }
         finally
@@ -248,7 +307,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
 
     string Reserve(DownloadTask task, string ext)
     {
-        var target = FileNamer.Build(task.Item!.Name, Settings.Current.SaveFolder, ext,
+        var target = FileNamer.Build(task.Pending!.Item.Name, task.Pending.Folder, ext,
             path => _reserved.Contains(path) || File.Exists(path));
         _reserved.Add(target);
         task.FileName = Path.GetFileName(target);
@@ -258,19 +317,25 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
     void Complete(DownloadTask task, string target)
     {
         task.Complete(new DownloadRecord(target, new FileInfo(target).Length, DateTime.Now));
-        SaveHistory();
+        SetState(task, DownloadState.Completed);
     }
 
-    void SetActive(DownloadTask task, bool active)
+    void SetState(DownloadTask task, DownloadState state)
     {
-        task.IsActive = active;
+        task.State = state;
         ActiveChanged?.Invoke();
     }
 
-    static string CreateWorkDir(string workDir)
+    static string CreateWorkFolder(string workDir)
     {
         Directory.CreateDirectory(workDir).Attributes |= FileAttributes.Hidden;
         return workDir;
+    }
+
+    static void DeleteWorkFolder(DownloadTask task)
+    {
+        if (task.Pending is { } pending && Directory.Exists(pending.WorkDir))
+            Directory.Delete(pending.WorkDir, recursive: true);
     }
 
     static string OutputExt(MediaItem item)
@@ -294,6 +359,9 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
 
     IEnumerable<string> Arguments(MediaItem item, string[]? inputs, string output)
     {
+        // Downloads added by URL have no page to refer from.
+        var headers = (item.Referer.Length > 0 ? $"Referer: {item.Referer}\r\n" : "")
+            + (item.Cookie.Length > 0 ? $"Cookie: {item.Cookie}\r\n" : "");
         // With separate video and audio files, ffmpeg's default stream selection takes the video from one and the
         // audio from the other.
         string[] input = inputs is null
@@ -302,8 +370,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 // ffmpeg's hls/dash demuxers forward http_proxy, headers and user_agent to every segment request.
                 "-http_proxy", $"http://127.0.0.1:{relay.Port}",
                 "-user_agent", item.UserAgent,
-                "-headers",
-                $"Referer: {item.Referer}\r\n" + (item.Cookie.Length > 0 ? $"Cookie: {item.Cookie}\r\n" : ""),
+                .. headers.Length > 0 ? new[] { "-headers", headers } : [],
                 "-i", item.Url.AbsoluteUri,
             ]
             : [.. inputs.SelectMany(path => new[] { "-i", path })];
@@ -311,48 +378,68 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
     }
 }
 
+enum DownloadState { Queued, Running, Paused, Failed, Cancelled, Completed }
+
 sealed record DownloadRecord(string FilePath, long Size, DateTime CompletedAt);
+
+// What an unfinished download needs to run again, possibly after a restart: the captured request, the folder the
+// file goes to, and the work folder holding what was fetched so far.
+sealed record PendingDownload(MediaItem Item, string Folder, string WorkDir);
 
 sealed class DownloadTask : INotifyPropertyChanged
 {
     string _fileName;
     string _status;
     double _progress;
-    bool _isActive;
+    DownloadState _state;
     DownloadRecord? _record;
 
-    public DownloadTask(MediaItem item)
+    public DownloadTask(PendingDownload pending, DownloadState state)
     {
-        Item = item;
-        _fileName = item.Name;
-        _status = "排队中";
+        Pending = pending;
+        _fileName = pending.Item.Name;
+        _state = state;
+        _status = state == DownloadState.Paused ? "已暂停" : "排队中";
     }
 
     public DownloadTask(DownloadRecord record)
     {
         _record = record;
+        _state = DownloadState.Completed;
         _fileName = Path.GetFileName(record.FilePath);
         _status = File.Exists(record.FilePath) ? CompletedStatus(record) : "文件已移除";
     }
 
-    // Null for entries restored from history; those never run.
-    public MediaItem? Item { get; }
+    // Null for finished downloads restored from history; those never run again.
+    public PendingDownload? Pending { get; }
 
-    public CancellationTokenSource Cts { get; } = new();
+    // Replaced on every run: pausing cancels it, and a cancelled source can't be reused.
+    public CancellationTokenSource Cts { get; set; } = new();
 
-    // Drives the cancel button and progress bar; finished items show neither.
-    public bool IsActive
+    // Set by Cancel, so the run it stops ends cancelled (parts deleted) rather than paused.
+    public bool CancelRequested { get; set; }
+
+    public DownloadState State
     {
-        get => _isActive;
+        get => _state;
         set
         {
-            Set(ref _isActive, value);
+            Set(ref _state, value);
+            Raise(nameof(IsActive));
             Raise(nameof(IsIdle));
+            Raise(nameof(CanResume));
         }
     }
 
+    // Drives the pause and cancel buttons and the progress bar.
+    public bool IsActive => _state is DownloadState.Queued or DownloadState.Running;
+
     // Enables "remove from list", which makes no sense mid-download.
-    public bool IsIdle => !_isActive;
+    public bool IsIdle => !IsActive;
+
+    // Paused and failed downloads continue where they stopped; a cancelled one starts over.
+    public bool CanResume =>
+        Pending is not null && _state is DownloadState.Paused or DownloadState.Failed or DownloadState.Cancelled;
 
     // Set once the file is on disk; opening and showing in folder need it.
     public DownloadRecord? Record

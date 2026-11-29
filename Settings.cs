@@ -20,6 +20,9 @@ sealed class Settings
 
     public string SaveFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
 
+    // Last folder picked in the new-download dialog, kept apart from SaveFolder; empty until first used.
+    public string NewDownloadFolder { get; set; } = "";
+
     // Empty = direct; otherwise http://[user:pass@]host:port or socks5://[user:pass@]host:port.
     public string Proxy { get; set; } = "";
 

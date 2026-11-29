@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -413,11 +414,67 @@ public partial class MainWindow : Window
     // The new download appears at the top of the downloads section, so make sure the sidebar shows it.
     void Download_Click(object sender, RoutedEventArgs e)
     {
-        _downloader.Start((MediaItem)((FrameworkElement)sender).DataContext);
+        _downloader.Start((MediaItem)((FrameworkElement)sender).DataContext, Settings.Current.SaveFolder);
         if (!Settings.Current.SidebarExpanded) SetSidebarExpanded(true);
     }
 
-    void Cancel_Click(object sender, RoutedEventArgs e) => TaskOf(sender).Cts.Cancel();
+    async void NewDownload_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new NewDownloadWindow { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        MediaItem? item;
+        try
+        {
+            item = await ItemFromUrlAsync(dialog.Url);
+        }
+        // The URL is checked with a network request; an unreachable address is reported, not thrown.
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            MessageBox.Show(this, $"无法访问这个网址：{ex.Message}", "新建下载",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (item is null)
+        {
+            MessageBox.Show(this, "这个网址不是视频、音频、m3u8 或 mpd", "新建下载",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _downloader.Start(item, dialog.Folder);
+        if (!Settings.Current.SidebarExpanded) SetSidebarExpanded(true);
+    }
+
+    // A download added by URL gets what a captured one has: its kind (from the extension, else the server's
+    // Content-Type), a file name, and the built-in browser's cookies and user agent for that site. Null when the
+    // URL isn't media.
+    async Task<MediaItem?> ItemFromUrlAsync(Uri url)
+    {
+        var core = await Current!.LoadAsync(_env);
+        var cookies = await core.CookieManager.GetCookiesAsync(url.AbsoluteUri);
+        var item = new MediaItem
+        {
+            Url = url,
+            Kind = MediaKind.Video,
+            Name = "",
+            Referer = "",
+            UserAgent = core.Settings.UserAgent,
+            Cookie = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}")),
+        };
+        var probe = await Fetcher.ProbeAsync(item, url, CancellationToken.None);
+        if (MediaSniffer.Classify(url, probe.ContentType, probe.Length, 0, false) is not { } kind) return null;
+        return item with
+        {
+            Kind = kind,
+            Size = kind is MediaKind.Hls or MediaKind.Dash ? null : probe.Length,
+            Name = FileNamer.SourceName(url, probe.ContentDisposition),
+        };
+    }
+
+    void Pause_Click(object sender, RoutedEventArgs e) => _downloader.Pause(TaskOf(sender));
+
+    void Resume_Click(object sender, RoutedEventArgs e) => _downloader.Resume(TaskOf(sender));
+
+    void Cancel_Click(object sender, RoutedEventArgs e) => _downloader.Cancel(TaskOf(sender));
 
     void DownloadList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -477,14 +534,14 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         if (_downloader.HasActive &&
-            MessageBox.Show(this, "还有下载未完成，退出会中断下载。确定退出？", "VideoCatcher",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            MessageBox.Show(this, "还有下载未完成，退出会暂停下载，下次打开后可以继续。确定退出？",
+                "VideoCatcher", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             e.Cancel = true;
             return;
         }
         // ffmpeg is a separate process and would outlive the window otherwise.
-        _downloader.CancelAll();
+        _downloader.PauseAll();
         SaveSession();
         base.OnClosing(e);
     }

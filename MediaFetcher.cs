@@ -9,6 +9,9 @@ using System.Text;
 
 namespace VideoCatcher;
 
+// What a one-byte range request says about a URL.
+sealed record ProbeResult(bool Ranges, long? Length, string? ContentType, string? ContentDisposition);
+
 // The HTTP side of downloading, over several connections at once and through the proxy relay so the toolbar switch
 // applies. ffmpeg's own HTTP input fetches one segment at a time, which is what made downloads slow.
 sealed class MediaFetcher(ProxyRelay relay)
@@ -56,20 +59,28 @@ sealed class MediaFetcher(ProxyRelay relay)
 
     // Total length when the server serves byte ranges, which DownloadRangesAsync needs.
     public async Task<long?> RangedLengthAsync(MediaItem item, CancellationToken ct) =>
-        await ProbeAsync(item, item.Url, ct) is (true, { } length) ? length : null;
+        await ProbeAsync(item, item.Url, ct) is { Ranges: true, Length: { } length } ? length : null;
 
+    // Progress reports Existing = true for data an earlier run already saved: it counts toward progress, not speed.
     // Segments download DownloadThreads at a time into numbered files, then concatenate in order: TS segments form a
-    // valid TS stream, and an fMP4 init section followed by its fragments a valid fragmented MP4.
+    // valid TS stream, and an fMP4 init section followed by its fragments a valid fragmented MP4. Finished segment
+    // files survive a pause, so resuming only fetches the missing ones.
     public async Task DownloadPlaylistAsync(MediaItem item, HlsPlaylist playlist, string output,
-        IProgress<(long Bytes, int Segments)> progress, CancellationToken ct)
+        IProgress<(long Bytes, int Segments, bool Existing)> progress, CancellationToken ct)
     {
         var segments = playlist.Segments;
-        var parts = Directory.CreateDirectory(output + ".parts").FullName;
+        var parts = ResumableDirectory(output + ".parts", segments.Count.ToString());
         var keys = new ConcurrentDictionary<Uri, Task<byte[]>>();
         await Parallel.ForEachAsync(Enumerable.Range(0, segments.Count),
             new ParallelOptions { MaxDegreeOfParallelism = Settings.Current.DownloadThreads, CancellationToken = ct },
             async (i, token) =>
             {
+                var path = Path.Combine(parts, i.ToString());
+                if (File.Exists(path))
+                {
+                    progress.Report((0, 1, true));
+                    return;
+                }
                 var segment = segments[i];
                 var data = await GetBytesAsync(item, segment.Url, segment.Offset, segment.Length, token);
                 if (segment.Key is { } key)
@@ -78,8 +89,10 @@ sealed class MediaFetcher(ProxyRelay relay)
                     aes.Key = await keys.GetOrAdd(key.Url, url => GetBytesAsync(item, url, null, null, token));
                     data = aes.DecryptCbc(data, key.Iv ?? SequenceIv(segment.Sequence));
                 }
-                await File.WriteAllBytesAsync(Path.Combine(parts, i.ToString()), data, token);
-                progress.Report((data.Length, 1));
+                // Written under a temporary name so a segment cut off by a pause is never taken for a whole one.
+                await File.WriteAllBytesAsync(path + ".tmp", data, token);
+                File.Move(path + ".tmp", path);
+                progress.Report((data.Length, 1, false));
             });
 
         await using var file = File.Create(output);
@@ -96,20 +109,29 @@ sealed class MediaFetcher(ProxyRelay relay)
         }
     }
 
-    // The file is preallocated and each connection writes its own slice in place, resuming where it stopped
-    // when a connection drops.
+    // Each connection appends its slice to its own part file, so a part's length is how far that slice got: a dropped
+    // connection or a resumed download continues from there. The parts are joined once all are complete.
     public async Task DownloadRangesAsync(MediaItem item, long length, string output,
-        IProgress<(long Bytes, int Segments)> progress, CancellationToken ct)
+        IProgress<(long Bytes, int Segments, bool Existing)> progress, CancellationToken ct)
     {
-        await using (var file = File.Create(output)) file.SetLength(length);
-        var connections = Settings.Current.DownloadThreads;
+        var parts = output + ".parts";
+        var marker = Path.Combine(parts, "layout");
+        // An earlier run's slice count is kept so its parts still line up, even if the thread setting changed since.
+        var connections = File.Exists(marker) && File.ReadAllText(marker).Split('/') is [var saved, var count]
+            && saved == length.ToString()
+                ? int.Parse(count)
+                : Settings.Current.DownloadThreads;
+        ResumableDirectory(parts, $"{length}/{connections}");
         var slice = (length + connections - 1) / connections;
         await Parallel.ForEachAsync(Enumerable.Range(0, connections),
             new ParallelOptions { MaxDegreeOfParallelism = connections, CancellationToken = ct },
             async (i, token) =>
             {
-                var position = i * slice;
-                var end = Math.Min(length, position + slice);
+                var start = i * slice;
+                var end = Math.Min(length, start + slice);
+                var path = Path.Combine(parts, i.ToString());
+                var position = start + (File.Exists(path) ? new FileInfo(path).Length : 0);
+                progress.Report((position - start, 0, true));
                 for (var attempt = 1; position < end; attempt++)
                 {
                     try
@@ -123,16 +145,14 @@ sealed class MediaFetcher(ProxyRelay relay)
                             throw new HttpRequestException($"Range request returned {(int)response.StatusCode}.", null,
                                 response.StatusCode);
                         await using var stream = await response.Content.ReadAsStreamAsync(stall.Token);
-                        await using var file =
-                            new FileStream(output, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
-                        file.Position = position;
+                        await using var file = new FileStream(path, FileMode.Append, FileAccess.Write);
                         var buffer = new byte[256 * 1024];
                         int read;
                         while (position < end && (read = await stream.ReadAsync(buffer, stall.Token)) > 0)
                         {
                             await file.WriteAsync(buffer.AsMemory(0, read), token);
                             position += read;
-                            progress.Report((read, 0));
+                            progress.Report((read, 0, false));
                             stall.CancelAfter(StallTimeout);
                         }
                         if (position < end) throw new IOException("Connection closed before the range was complete.");
@@ -143,16 +163,39 @@ sealed class MediaFetcher(ProxyRelay relay)
                     }
                 }
             });
+
+        await using var joined = File.Create(output);
+        for (var i = 0; i < connections; i++)
+        {
+            // A file smaller than the slice count leaves the last slices empty, with no part file.
+            var path = Path.Combine(parts, i.ToString());
+            if (!File.Exists(path)) continue;
+            await using var part = File.OpenRead(path);
+            await part.CopyToAsync(joined, ct);
+        }
     }
 
-    async Task<(bool Ranges, long? Length)> ProbeAsync(MediaItem item, Uri url, CancellationToken ct)
+    public async Task<ProbeResult> ProbeAsync(MediaItem item, Uri url, CancellationToken ct)
     {
         using var response =
             await _http.SendAsync(Request(item, url, 0, 1), HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
-        return response.StatusCode == HttpStatusCode.PartialContent
-            ? (true, response.Content.Headers.ContentRange?.Length)
-            : (false, response.Content.Headers.ContentLength);
+        var headers = response.Content.Headers;
+        var ranges = response.StatusCode == HttpStatusCode.PartialContent;
+        return new ProbeResult(ranges, ranges ? headers.ContentRange?.Length : headers.ContentLength,
+            headers.ContentType?.MediaType, headers.ContentDisposition?.ToString());
+    }
+
+    // Keeps parts from an earlier run only if they were made for the same layout (segment count, or file length and
+    // slice count); a playlist or file that changed since starts over.
+    static string ResumableDirectory(string path, string layout)
+    {
+        var marker = Path.Combine(path, "layout");
+        if (Directory.Exists(path) && (!File.Exists(marker) || File.ReadAllText(marker) != layout))
+            Directory.Delete(path, recursive: true);
+        Directory.CreateDirectory(path);
+        File.WriteAllText(marker, layout);
+        return path;
     }
 
     async Task<string> GetStringAsync(MediaItem item, Uri url, CancellationToken ct) =>
@@ -182,7 +225,8 @@ sealed class MediaFetcher(ProxyRelay relay)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("User-Agent", item.UserAgent);
-        request.Headers.TryAddWithoutValidation("Referer", item.Referer);
+        // Downloads added by URL have no page to refer from.
+        if (item.Referer.Length > 0) request.Headers.TryAddWithoutValidation("Referer", item.Referer);
         if (item.Cookie.Length > 0) request.Headers.TryAddWithoutValidation("Cookie", item.Cookie);
         if (offset is { } from) request.Headers.Range = new RangeHeaderValue(from, from + length - 1);
         return request;
