@@ -57,10 +57,6 @@ sealed class MediaFetcher(ProxyRelay relay)
         return (await ProbeAsync(item, first.Url, ct)).Length * source.Video.Segments.Count;
     }
 
-    // Total length when the server serves byte ranges, which DownloadRangesAsync needs.
-    public async Task<long?> RangedLengthAsync(MediaItem item, CancellationToken ct) =>
-        await ProbeAsync(item, item.Url, ct) is { Ranges: true, Length: { } length } ? length : null;
-
     // Progress reports Existing = true for data an earlier run already saved: it counts toward progress, not speed.
     // Segments download DownloadThreads at a time into numbered files, then concatenate in order: TS segments form a
     // valid TS stream, and an fMP4 init section followed by its fragments a valid fragmented MP4. Finished segment
@@ -172,6 +168,27 @@ sealed class MediaFetcher(ProxyRelay relay)
             if (!File.Exists(path)) continue;
             await using var part = File.OpenRead(path);
             await part.CopyToAsync(joined, ct);
+        }
+    }
+
+    // For a server without byte ranges: one connection, from the start every time.
+    public async Task DownloadWholeAsync(MediaItem item, string output,
+        IProgress<(long Bytes, int Segments, bool Existing)> progress, CancellationToken ct)
+    {
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        stall.CancelAfter(StallTimeout);
+        using var response = await _http.SendAsync(Request(item, item.Url, null, null),
+            HttpCompletionOption.ResponseHeadersRead, stall.Token);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(stall.Token);
+        await using var file = File.Create(output);
+        var buffer = new byte[256 * 1024];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, stall.Token)) > 0)
+        {
+            await file.WriteAsync(buffer.AsMemory(0, read), ct);
+            progress.Report((read, 0, false));
+            stall.CancelAfter(StallTimeout);
         }
     }
 

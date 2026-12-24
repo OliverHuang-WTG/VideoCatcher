@@ -61,13 +61,12 @@
 
     <!-- New download -->
     <sys:String x:Key="NewDownload">New download</sys:String>
-    <sys:String x:Key="UrlHint">A direct video link, m3u8 or mpd. Your logins in the built-in browser are sent along</sys:String>
+    <sys:String x:Key="UrlHint">A link to any file; videos, m3u8 and mpd are handled as video. Your logins in the built-in browser are sent along</sys:String>
     <sys:String x:Key="DownloadFolder">Folder</sys:String>
     <sys:String x:Key="StartDownload">Download</sys:String>
     <sys:String x:Key="InvalidUrl">Enter a URL that starts with http:// or https://</sys:String>
     <sys:String x:Key="FolderMissing">That folder doesn't exist</sys:String>
     <sys:String x:Key="UrlUnreachable">Couldn't reach this URL: {0}</sys:String>
-    <sys:String x:Key="UrlNotMedia">This URL isn't a video, audio, m3u8 or mpd</sys:String>
 
     <!-- Settings -->
     <sys:String x:Key="SaveFolder">Save folder</sys:String>

@@ -61,13 +61,12 @@
 
     <!-- New download -->
     <sys:String x:Key="NewDownload">新建下载</sys:String>
-    <sys:String x:Key="UrlHint">视频直链、m3u8 或 mpd；会带上内置浏览器里这个网站的登录状态</sys:String>
+    <sys:String x:Key="UrlHint">任意文件的下载链接；视频、m3u8、mpd 会按视频处理。会带上内置浏览器里这个网站的登录状态</sys:String>
     <sys:String x:Key="DownloadFolder">下载文件夹</sys:String>
     <sys:String x:Key="StartDownload">开始下载</sys:String>
     <sys:String x:Key="InvalidUrl">请输入 http:// 或 https:// 开头的网址</sys:String>
     <sys:String x:Key="FolderMissing">下载文件夹不存在</sys:String>
     <sys:String x:Key="UrlUnreachable">无法访问这个网址：{0}</sys:String>
-    <sys:String x:Key="UrlNotMedia">这个网址不是视频、音频、m3u8 或 mpd</sys:String>
 
     <!-- Settings -->
     <sys:String x:Key="SaveFolder">保存目录</sys:String>

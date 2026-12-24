@@ -10,7 +10,7 @@ Built on WPF, WebView2 (the Edge engine) and ffmpeg.
 
 - **Automatic capture**: watches page network responses for `video/*`, `audio/*`, m3u8 (HLS), mpd (DASH) and common video extensions. Small files are filtered out by size, and range requests for the same file show up once. m3u8 entries show an estimated size, resolution and duration, and the variant playlists of a master playlist aren't listed separately.
 - **Resumable downloads**: pause and continue, and unfinished downloads come back paused after a restart; HLS skips segments it already has and direct files continue each part from where it stopped.
-- **Download by URL**: paste a video, m3u8 or mpd link and pick a folder; the built-in browser's login cookies for that site are sent along.
+- **Download by URL**: paste a link to any file and pick a folder. Video, m3u8 and mpd links are handled as video; anything else is saved as it is, under its own name and extension. The built-in browser's login cookies for that site are sent along.
 - **Parallel downloads**: HLS segments download several at a time (AES-128 decryption included), and direct files from servers that support byte ranges download in several parts at once; the number of connections is set in Settings (8 by default). ffmpeg then only remuxes the local files.
 - **Automatic naming**: uses the source file name, taken from the server's `Content-Disposition` header or else the last URL path segment. When there is none, or it's a generic name like `index`, `master` or `playlist`, 8 random letters are used instead. Invalid characters are replaced, and name clashes get a ` (1)` suffix.
 - **Automatic remux**: everything goes through ffmpeg `-c copy`, which changes only the container, so there's no quality loss.
@@ -58,6 +58,7 @@ Download `VideoCatcher-Setup-x.y.z.exe` from [Releases](../../releases) and run 
 | m3u8 / mpd / m4s / other | `.mp4` |
 | Audio | `.m4a` |
 | Writing the format above fails (the container can't hold the codec) | Retried as `.mkv` |
+| Any other file, added by URL | Kept as is |
 
 ### Proxy
 

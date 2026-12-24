@@ -18,19 +18,26 @@ static class FileNamer
         ["CON", "PRN", "AUX", "NUL", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"COM{i}", $"LPT{i}" })],
         StringComparer.OrdinalIgnoreCase);
 
-    // Base name (no extension) from the server's Content-Disposition, else the last URL path segment,
-    // else 8 random letters.
+    // Base name (no extension) of the source file, or 8 random letters when it has none worth keeping.
     public static string SourceName(Uri url, string? contentDisposition)
+    {
+        var name = Sanitize(Path.GetFileNameWithoutExtension(SourceFileName(url, contentDisposition)));
+        return name.Length == 0 || GenericNames.Contains(name)
+            ? RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz", 8)
+            : name;
+    }
+
+    // The source file's extension (".pdf"), for files saved as they are; empty when it has none.
+    public static string SourceExtension(Uri url, string? contentDisposition) =>
+        Sanitize(Path.GetExtension(SourceFileName(url, contentDisposition)));
+
+    // The server's Content-Disposition file name, else the last URL path segment.
+    static string SourceFileName(Uri url, string? contentDisposition)
     {
         var fileName = ContentDispositionHeaderValue.TryParse(contentDisposition, out var header)
             ? header.FileNameStar ?? header.FileName?.Trim('"')
             : null;
-        if (string.IsNullOrEmpty(fileName)) fileName = Uri.UnescapeDataString(url.AbsolutePath.Split('/')[^1]);
-
-        var name = Sanitize(Path.GetFileNameWithoutExtension(fileName));
-        return name.Length == 0 || GenericNames.Contains(name)
-            ? RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz", 8)
-            : name;
+        return string.IsNullOrEmpty(fileName) ? Uri.UnescapeDataString(url.AbsolutePath.Split('/')[^1]) : fileName;
     }
 
     // Returns a full path in folder that isTaken rejects for neither the plain nor a " (n)" variant.

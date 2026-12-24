@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace VideoCatcher;
 
-enum MediaKind { Hls, Dash, Video, Audio }
+// File: anything else, from a download added by URL; it's saved as it is, never remuxed.
+enum MediaKind { Hls, Dash, Video, Audio, File }
 
 // A record so an HLS entry can be re-created with the details read from its playlist.
 sealed record MediaItem
@@ -21,6 +22,9 @@ sealed record MediaItem
 
     // Base file name without extension; the downloader picks the extension.
     public required string Name { get; init; }
+
+    // The source's own extension, which a MediaKind.File download keeps.
+    public string Extension { get; init; } = "";
     public required string Referer { get; init; }
     public required string UserAgent { get; init; }
     public required string Cookie { get; init; }

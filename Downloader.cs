@@ -136,10 +136,11 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
                 var ext = OutputExt(item);
                 task.Status = Strings.Get("Downloading");
                 var inputs = await FetchAsync(task);
-                if (item.Kind is MediaKind.Video or MediaKind.Audio && inputs is [var local]
-                    && string.Equals(Path.GetExtension(local), ext, StringComparison.OrdinalIgnoreCase))
+                if (inputs is [var local] && (item.Kind == MediaKind.File
+                    || item.Kind is MediaKind.Video or MediaKind.Audio
+                    && string.Equals(Path.GetExtension(local), ext, StringComparison.OrdinalIgnoreCase)))
                 {
-                    // Already a container PotPlayer plays; nothing to remux.
+                    // Not media, or already a container PotPlayer plays: nothing to remux.
                     var target = Reserve(task, ext);
                     try
                     {
@@ -196,19 +197,30 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
         long saved = 0; // already on disk from an earlier run: counts toward progress, not speed
         long fetched = 0;
 
-        if (item.Kind is MediaKind.Video or MediaKind.Audio)
+        if (item.Kind is MediaKind.Video or MediaKind.Audio or MediaKind.File)
         {
-            if (await fetcher.RangedLengthAsync(item, ct) is not { } length) return null;
-            var path = Path.Combine(CreateWorkFolder(workDir), "source" + Path.GetExtension(item.Url.AbsolutePath));
+            var probe = await fetcher.ProbeAsync(item, item.Url, ct);
+            // A media file the server can't serve in ranges is left to ffmpeg; any other file comes down in one
+            // stream, which can't resume.
+            if (probe is not { Ranges: true, Length: not null } && item.Kind != MediaKind.File) return null;
+            var ext = item.Kind == MediaKind.File ? item.Extension : Path.GetExtension(item.Url.AbsolutePath);
+            var path = Path.Combine(CreateWorkFolder(workDir), "source" + ext);
             var progress = new Progress<(long Bytes, int Segments, bool Existing)>(p =>
             {
                 if (p.Existing) saved += p.Bytes;
                 else fetched += p.Bytes;
-                task.Progress = (saved + fetched) * 100.0 / length;
-                var received = $"{MediaItem.FormatSize(saved + fetched)} / {MediaItem.FormatSize(length)}";
+                var received = MediaItem.FormatSize(saved + fetched);
+                if (probe.Length is { } length)
+                {
+                    task.Progress = (saved + fetched) * 100.0 / length;
+                    received += " / " + MediaItem.FormatSize(length);
+                }
                 task.Status = Strings.Format("DownloadingBytes", received, Speed(fetched, watch));
             });
-            await Task.Run(() => fetcher.DownloadRangesAsync(item, length, path, progress, ct), ct);
+            if (probe is { Ranges: true, Length: { } ranged })
+                await Task.Run(() => fetcher.DownloadRangesAsync(item, ranged, path, progress, ct), ct);
+            else
+                await Task.Run(() => fetcher.DownloadWholeAsync(item, path, progress, ct), ct);
             return [path];
         }
 
@@ -340,6 +352,7 @@ sealed class Downloader(ProxyRelay relay, MediaFetcher fetcher)
 
     static string OutputExt(MediaItem item)
     {
+        if (item.Kind == MediaKind.File) return item.Extension;
         if (item.Kind == MediaKind.Audio) return ".m4a";
         var ext = Path.GetExtension(item.Url.AbsolutePath).ToLowerInvariant();
         return item.Kind == MediaKind.Video && KeepExts.Contains(ext) ? ext : ".mp4";

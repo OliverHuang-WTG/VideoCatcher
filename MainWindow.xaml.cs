@@ -427,7 +427,7 @@ public partial class MainWindow : Window
     {
         var dialog = new NewDownloadWindow { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        MediaItem? item;
+        MediaItem item;
         try
         {
             item = await ItemFromUrlAsync(dialog.Url);
@@ -439,20 +439,14 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (item is null)
-        {
-            MessageBox.Show(this, Strings.Get("UrlNotMedia"), Strings.Get("NewDownload"),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         _downloader.Start(item, dialog.Folder);
         if (!Settings.Current.SidebarExpanded) SetSidebarExpanded(true);
     }
 
     // A download added by URL gets what a captured one has: its kind (from the extension, else the server's
-    // Content-Type), a file name, and the built-in browser's cookies and user agent for that site. Null when the
-    // URL isn't media.
-    async Task<MediaItem?> ItemFromUrlAsync(Uri url)
+    // Content-Type), a file name, and the built-in browser's cookies and user agent for that site. Anything that
+    // isn't recognised as media is still downloaded, as a plain file under its own name and extension.
+    async Task<MediaItem> ItemFromUrlAsync(Uri url)
     {
         var core = await Current!.LoadAsync(_env);
         var cookies = await core.CookieManager.GetCookiesAsync(url.AbsoluteUri);
@@ -466,12 +460,13 @@ public partial class MainWindow : Window
             Cookie = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}")),
         };
         var probe = await Fetcher.ProbeAsync(item, url, CancellationToken.None);
-        if (MediaSniffer.Classify(url, probe.ContentType, probe.Length, 0, false) is not { } kind) return null;
+        var kind = MediaSniffer.Classify(url, probe.ContentType, probe.Length, 0, false) ?? MediaKind.File;
         return item with
         {
             Kind = kind,
             Size = kind is MediaKind.Hls or MediaKind.Dash ? null : probe.Length,
             Name = FileNamer.SourceName(url, probe.ContentDisposition),
+            Extension = FileNamer.SourceExtension(url, probe.ContentDisposition),
         };
     }
 
