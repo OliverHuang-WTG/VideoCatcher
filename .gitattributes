@@ -1,0 +1,5 @@
+# Line endings are pinned here instead of left to each machine's core.autocrlf: the repository stores LF, Windows
+# checkouts get CRLF, and the ffmpeg build script stays LF because it runs under bash on Linux CI.
+* text=auto eol=crlf
+*.sh text eol=lf
+*.ico binary
